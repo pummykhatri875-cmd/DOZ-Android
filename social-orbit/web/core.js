@@ -1,7 +1,7 @@
 export const NETWORKS=['Facebook','Instagram','LinkedIn','X','Pinterest','YouTube'];
 export const uid=()=>globalThis.crypto.randomUUID?.() || [...globalThis.crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
 export const today=()=>{let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-export const initial=()=>({version:1,workspace:null,clients:[],projects:[],posts:[],media:[],campaigns:[],tasks:[],accounts:[],metrics:[],activity:[],settings:{dark:false}});
+export const initial=()=>({version:1,workspace:null,clients:[],projects:[],posts:[],media:[],campaigns:[],tasks:[],accounts:[],metrics:[],activity:[],settings:{dark:true}});
 export const scoped=(state,key,projectId='')=>state[key].filter(x=>!projectId||x.projectId===projectId);
 export const audit=(state,description)=>{state.activity.unshift({id:uid(),at:new Date().toISOString(),description});state.activity=state.activity.slice(0,500);};
 export function upsert(state,key,value){const i=state[key].findIndex(x=>x.id===value.id);if(i<0)state[key].unshift(value);else state[key][i]=value;return value;}

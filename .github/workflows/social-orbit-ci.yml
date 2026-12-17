@@ -18,11 +18,14 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
+      - run: node build-native.mjs
       - run: npm install --no-save --package-lock=false playwright@1.52.0
       - run: npx playwright install --with-deps chromium
       - run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory web > /tmp/social-orbit-server.log 2>&1 &
           node tests/browser.mjs
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory native-dist > /tmp/social-orbit-native-server.log 2>&1 &
+          SOCIAL_ORBIT_URL=http://127.0.0.1:8766 node tests/browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -33,6 +36,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: cd social-orbit && node build-native.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -57,6 +64,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: Social-Orbit-offline
@@ -73,14 +81,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            adb install Social-Orbit.apk
-            adb shell am start -W -n in.doz.socialorbit/.MainActivity
-            sleep 10
-            adb shell pidof in.doz.socialorbit
-            adb shell uiautomator dump /sdcard/doz-window.xml
-            adb pull /sdcard/doz-window.xml doz-window.xml
-            grep -q 'Set up your workspace' doz-window.xml
-            adb exec-out screencap -p > social-orbit-android.png
+            bash social-orbit/tests/android-runtime.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -88,4 +89,7 @@ jobs:
           path: |
             social-orbit-android.png
             doz-window.xml
+            doz-dashboard.xml
+            social-orbit-dashboard.png
+            social-orbit-runtime.log
           if-no-files-found: ignore

@@ -9,6 +9,8 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Base64;
+import android.util.Log;
+import java.io.ByteArrayOutputStream;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
@@ -36,6 +38,7 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> chooser;
     private byte[] pendingSave;
     private String pendingName;
+    private volatile boolean bootReady=false, bootFailed=false;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -51,6 +54,7 @@ public final class MainActivity extends Activity {
             return insets;
         });
         web = new WebView(this);
+        web.setBackgroundColor(Color.rgb(17,19,45));
         root.addView(web, new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
         WebSettings settings=web.getSettings();
@@ -68,28 +72,7 @@ public final class MainActivity extends Activity {
                 return !"/index.html".equals(u.getPath())&&!"/".equals(u.getPath());
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest r) {
-                Uri u=r.getUrl();
-                if(!"https".equals(u.getScheme())||!HOST.equals(u.getHost())||!"GET".equals(r.getMethod()))return blocked();
-                String path=u.getPath();
-                if(path==null||path.equals("/"))path="/index.html";
-                String name=path.substring(1);
-                String mime;
-                switch(name) {
-                    case "index.html": mime="text/html"; break;
-                    case "app.js": case "core.js": case "xlsx.js": case "sw.js": mime="text/javascript"; break;
-                    case "styles.css": mime="text/css"; break;
-                    case "manifest.webmanifest": mime="application/manifest+json"; break;
-                    case "icon-192.png": mime="image/png"; break;
-                    case "icon-512.webp": mime="image/webp"; break;
-                    default:return blocked();
-                }
-                try {
-                    InputStream input=getAssets().open(name);
-                    Map<String,String> headers=new HashMap<>();
-                    headers.put("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'");
-                    headers.put("X-Content-Type-Options","nosniff");
-                    return new WebResourceResponse(mime, (name.endsWith(".png")||name.endsWith(".webp"))?null:"UTF-8",200,"OK",headers,input);
-                }catch(Exception ignored){return blocked();}
+                return blocked();
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -107,7 +90,22 @@ public final class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(),"DozNative");
-        web.loadUrl(ORIGIN+"/index.html");
+        try (InputStream in=getAssets().open("index.html"); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
+            byte[] buffer=new byte[8192];int n;
+            while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+            String html=new String(out.toByteArray(),StandardCharsets.UTF_8);
+            Log.i("SocialOrbitBoot","Loading packaged workspace");
+            web.loadDataWithBaseURL(ORIGIN+"/index.html",html,"text/html","UTF-8",ORIGIN+"/index.html");
+            web.postDelayed(()->{
+                if(!bootReady&&!bootFailed) {
+                    Log.e("SocialOrbitBoot","Workspace did not signal ready");
+                    message("Workspace is taking longer than expected. Reopen the app if needed.");
+                }
+            },15000);
+        } catch(Exception e){
+            Log.e("SocialOrbitBoot","Unable to read packaged workspace",e);
+            web.loadDataWithBaseURL(ORIGIN+"/index.html","<html><body><h1>Social Orbit</h1><p>Workspace files could not be opened. Reinstall the verified APK.</p></body></html>","text/html","UTF-8",null);
+        }
     }
     private WebResourceResponse blocked(){
         return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",new HashMap<>(),new ByteArrayInputStream("Blocked".getBytes(StandardCharsets.UTF_8)));
@@ -122,6 +120,9 @@ public final class MainActivity extends Activity {
         try { startActivityForResult(i,SAVE); }catch(Exception e){pendingSave=null;message("File saver unavailable");}
     }
     private final class Bridge {
+        @JavascriptInterface public void ready(){if(!bootFailed){bootReady=true;Log.i("SocialOrbitBoot","Workspace rendered");}}
+        @JavascriptInterface public void bootError(){bootFailed=true;Log.e("SocialOrbitBoot","Workspace initialization failed");}
+
         @JavascriptInterface public void openExternal(String url) {
             runOnUiThread(()->{
                 try{Uri u=Uri.parse(url);if(!"https".equals(u.getScheme())||u.getHost()==null)throw new IllegalArgumentException();

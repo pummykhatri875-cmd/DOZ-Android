@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import vm from 'node:vm';
+const read=n=>fs.readFileSync('web/'+n,'utf8');
+const strip=s=>s.replace(/^export\s+/gm,'');
+const core=strip(read('core.js'));
+const xlsx=strip(read('xlsx.js'));
+const icon='data:image/png;base64,'+fs.readFileSync('web/icon-192.png').toString('base64');
+const app=read('app.js').replace(/^import[^\n]*;\s*$/gm,'').replaceAll('src="icon-192.png"','src="'+icon+'"');
+const script=('(async()=>{\n'+core+'\nconst {makeXlsx,readXlsx}=(()=>{\n'+xlsx+'\nreturn {makeXlsx,readXlsx};})();\n'+app+'\n})().then(()=>{if(globalThis.DozNative?.ready)DozNative.ready();}).catch(()=>{document.getElementById("app").innerHTML="<main class=\\"auth\\"><h1>Social Orbit</h1><p>Workspace could not open. Restart the app. Your saved data has not been cleared.</p></main>";if(globalThis.DozNative?.bootError)DozNative.bootError();});').replace(/<\/script/gi,'<\\/script');
+new vm.Script(script);
+const hash=crypto.createHash('sha256').update(script).digest('base64');
+const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101328"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'sha256-'+hash+'\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; connect-src data: blob:; object-src \'none\'; frame-src \'none\'; base-uri \'none\'; form-action \'none\'"><title>DOZ · Social Orbit</title><style>'+read('styles.css')+'</style></head><body><div id="app"><main class="auth"><img class="logo" src="'+icon+'" alt="Social Orbit logo"><h1>Social Orbit</h1><p>Opening your workspace…</p></main></div><dialog id="dialog"></dialog><div id="toast" role="status" aria-live="polite"></div><input type="file" id="fileInput" hidden><script>'+script+'</script></body></html>';
+fs.mkdirSync('native-dist',{recursive:true});fs.writeFileSync('native-dist/index.html',html);
+console.log('Built self-contained Android WebView asset ('+Buffer.byteLength(html)+' bytes)');
