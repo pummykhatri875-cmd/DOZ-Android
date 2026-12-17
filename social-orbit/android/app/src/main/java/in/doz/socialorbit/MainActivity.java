@@ -79,7 +79,8 @@ public final class MainActivity extends Activity {
                     case "app.js": case "core.js": case "xlsx.js": case "sw.js": mime="text/javascript"; break;
                     case "styles.css": mime="text/css"; break;
                     case "manifest.webmanifest": mime="application/manifest+json"; break;
-                    case "icon-192.png": case "icon-512.png": mime="image/png"; break;
+                    case "icon-192.png": mime="image/png"; break;
+                    case "icon-512.webp": mime="image/webp"; break;
                     default:return blocked();
                 }
                 try {
@@ -87,7 +88,7 @@ public final class MainActivity extends Activity {
                     Map<String,String> headers=new HashMap<>();
                     headers.put("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'");
                     headers.put("X-Content-Type-Options","nosniff");
-                    return new WebResourceResponse(mime, name.endsWith(".png")?null:"UTF-8",200,"OK",headers,input);
+                    return new WebResourceResponse(mime, (name.endsWith(".png")||name.endsWith(".webp"))?null:"UTF-8",200,"OK",headers,input);
                 }catch(Exception ignored){return blocked();}
             }
         });
