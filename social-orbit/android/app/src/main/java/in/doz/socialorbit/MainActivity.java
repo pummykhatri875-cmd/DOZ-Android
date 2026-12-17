@@ -76,7 +76,7 @@ public final class MainActivity extends Activity {
                 String mime;
                 switch(name) {
                     case "index.html": mime="text/html"; break;
-                    case "app.js": case "core.js": case "sw.js": mime="text/javascript"; break;
+                    case "app.js": case "core.js": case "xlsx.js": case "sw.js": mime="text/javascript"; break;
                     case "styles.css": mime="text/css"; break;
                     case "manifest.webmanifest": mime="application/manifest+json"; break;
                     case "icon-192.png": case "icon-512.png": mime="image/png"; break;
@@ -132,6 +132,7 @@ public final class MainActivity extends Activity {
             Intent intent=new Intent(Intent.ACTION_SEND);intent.setType("text/plain");intent.putExtra(Intent.EXTRA_TEXT,text);
             startActivity(Intent.createChooser(intent,"Share Social Orbit report"));
         });}
+        @JavascriptInterface public void printReport(){runOnUiThread(()->{android.print.PrintManager pm=(android.print.PrintManager)getSystemService(Context.PRINT_SERVICE);pm.print("DOZ Social Orbit report",web.createPrintDocumentAdapter("DOZ Social Orbit report"),new android.print.PrintAttributes.Builder().build());});}
         @JavascriptInterface public void copy(String text){runOnUiThread(()->{
             ClipboardManager cm=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("DOZ",text));
         });}
