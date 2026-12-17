@@ -1,0 +1,8 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+    namespace 'in.doz.seoorbit'
+    compileSdk 35
+    defaultConfig { applicationId 'in.doz.seoorbit'; minSdk 26; targetSdk 35; versionCode 1; versionName '1.0.0' }
+    sourceSets { main { assets.srcDirs = ['../../dist'] } }
+    buildTypes { release { minifyEnabled false } }
+}

@@ -1,0 +1,10 @@
+import fs from 'node:fs';import crypto from 'node:crypto';import vm from 'node:vm';
+const read=n=>fs.readFileSync('web/'+n,'utf8');
+const strip=s=>s.replace(/^export\s+/gm,'');
+const x=strip(read('xlsx.js')),icon=fs.readFileSync('web/icon.png').toString('base64');
+const script=('(()=>{\n'+strip(read('core.js'))+'\n'+strip(read('audit.js'))+'\nconst {makeXlsx,readXlsx}=(()=>{\n'+x+'\nreturn {makeXlsx,readXlsx};})();\n'+read('app.js').replaceAll('<!-- ICON -->',icon)+'\n})();').replace(/<\/script/gi,'<\\/script');
+new vm.Script(script);
+const hash=crypto.createHash('sha256').update(script).digest('base64');
+const html=read('template.html').replace("script-src 'unsafe-inline'","script-src 'sha256-"+hash+"'").replace('/* CSS */',()=>read('styles.css')).replace('<!-- ICON -->',()=>icon).replace('/* APP */',()=>script);
+fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/index.html',html);
+console.log('SEO Orbit bundled HTML: '+Buffer.byteLength(html)+' bytes');

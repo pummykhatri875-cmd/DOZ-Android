@@ -1,0 +1,95 @@
+name: SEO Orbit verification
+on:
+  push:
+    branches: [seo-orbit-development]
+    paths: ['seo-orbit/**', '.github/workflows/seo-orbit-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: seo-orbit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.52.0
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory dist > /tmp/seo-orbit-server.log 2>&1 &
+          node tests/browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seo-orbit-web-screens
+          path: seo-orbit/tests/*.png
+          if-no-files-found: ignore
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: cd seo-orbit && npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - run: gradle -p seo-orbit/android :app:assembleDebug --stacktrace
+      - run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose seo-orbit/android/app/build/outputs/apk/debug/app-debug.apk
+          cp seo-orbit/android/app/build/outputs/apk/debug/app-debug.apk SEO-Orbit.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SEO-Orbit-apk
+          path: SEO-Orbit.apk
+  android-runtime:
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SEO-Orbit-apk
+      - name: Enable KVM access
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash seo-orbit/tests/android-runtime.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seo-orbit-android-runtime
+          path: |
+            seo-window.xml
+            seo-orbit-android.png
+            seo-orbit-audit.png
+            seo-orbit-final.png
+            seo-orbit-runtime.log
+            seo-orbit-native-test.log
+          if-no-files-found: ignore
